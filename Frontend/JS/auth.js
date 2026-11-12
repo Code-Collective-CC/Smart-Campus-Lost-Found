@@ -1,102 +1,121 @@
-// REGISTER
+const API_URL = "http://localhost:8080";
 
+async function apiCall(endpoint, data) {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
+    });
+
+    const text = await response.text();
+
+    if (!response.ok) {
+        throw new Error(text || "Request failed. Please try again.");
+    }
+
+    try {
+        return text ? JSON.parse(text) : null;
+    } catch {
+        return text;
+    }
+}
+
+// REGISTER
 const registerForm = document.getElementById("registerForm");
 
 if (registerForm) {
-
-    registerForm.addEventListener("submit", function (event) {
-
+    registerForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        const name =
-            document.getElementById("name").value;
-
-        const email =
-            document.getElementById("email").value;
-
-        const password =
-            document.getElementById("password").value;
-
+        const name = document.getElementById("name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
         const confirmPassword =
             document.getElementById("confirmPassword").value;
 
         if (password !== confirmPassword) {
-
             alert("Passwords do not match!");
-
             return;
         }
 
-        const user = {
-            name: name,
-            email: email,
-            password: password,
-            role: "STUDENT"
-        };
+        if (password.length < 8) {
+            alert("Password must contain at least 8 characters.");
+            return;
+        }
 
-        localStorage.setItem(
-            "campusUser",
-            JSON.stringify(user)
-        );
+        const button = registerForm.querySelector("button[type='submit']");
+        button.disabled = true;
+        button.textContent = "Creating account...";
 
-        alert("Registration successful!");
+        try {
+            await apiCall("/api/auth/register", {
+                name,
+                email,
+                password
+            });
 
-        window.location.href = "login.html";
+            alert("Registration successful! Please login.");
 
+            window.location.href = "login.html";
+
+        } catch (error) {
+            alert("Registration failed: " + error.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = "Create Account";
+        }
     });
-
 }
 
-
 // LOGIN
-
 const loginForm = document.getElementById("loginForm");
 
 if (loginForm) {
-
-    loginForm.addEventListener("submit", function (event) {
-
+    loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        const email =
-            document.getElementById("email").value;
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
 
-        const password =
-            document.getElementById("password").value;
+        const button = loginForm.querySelector("button[type='submit']");
+        button.disabled = true;
+        button.textContent = "Logging in...";
 
-        const savedUser =
-            JSON.parse(
-                localStorage.getItem("campusUser")
-            );
+        try {
+            const result = await apiCall("/api/auth/login", {
+                email,
+                password
+            });
 
-        if (!savedUser) {
+            if (!result || !result.token || !result.role) {
+                throw new Error("Invalid authentication response.");
+            }
 
-            alert("No account found. Please register first.");
+            // Clear previous session data.
+            localStorage.removeItem("loggedIn");
+            localStorage.removeItem("campusUser");
 
-            return;
-        }
-
-        if (
-            email === savedUser.email &&
-            password === savedUser.password
-        ) {
-
-            localStorage.setItem(
-                "loggedIn",
-                "true"
-            );
+            // Store the real backend authentication details.
+            localStorage.setItem("token", result.token);
+            localStorage.setItem("role", result.role);
+            localStorage.setItem("email", email);
+            localStorage.setItem("loggedIn", "true");
 
             alert("Login successful!");
 
-            window.location.href =
-                "dashboard.html";
+            if (result.role === "ADMIN") {
+                window.location.href = "admin.html";
+            } else {
+                window.location.href = "dashboard.html";
+            }
 
-        } else {
-
-            alert("Invalid email or password.");
-
+        } catch (error) {
+            alert("Login failed: " + error.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = "Login";
         }
-
     });
-
 }
