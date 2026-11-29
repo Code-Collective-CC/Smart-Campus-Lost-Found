@@ -1,19 +1,26 @@
+
 package com.campus.lostfound.maintenance;
 
-import com.campus.lostfound.model.User;
-import com.campus.lostfound.repository.UserRepository;
+import java.io.Console;
+import java.util.Arrays;
+
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.io.Console;
-import java.util.Arrays;
+import com.campus.lostfound.model.User;
+import com.campus.lostfound.repository.UserRepository;
 
 @Configuration
 public class AdminPasswordReset {
 
     @Bean
+    @ConditionalOnProperty(
+        name = "app.admin-password-reset.enabled",
+        havingValue = "true"
+    )
     CommandLineRunner resetAdminPassword(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder
@@ -23,7 +30,7 @@ public class AdminPasswordReset {
 
             if (console == null) {
                 throw new IllegalStateException(
-                    "Terminal password prompt unavailable. No changes made."
+                    "Terminal password prompt unavailable."
                 );
             }
 
@@ -34,19 +41,20 @@ public class AdminPasswordReset {
 
             if (!"ADMIN".equals(admin.getRole().toString())) {
                 throw new IllegalStateException(
-                    "Account is not an ADMIN. No changes made."
+                    "Account is not an ADMIN."
                 );
             }
 
             char[] first = console.readPassword(
-                    "Enter your new admin password (minimum 12 characters): "
+                "Enter your new admin password (minimum 12 characters): "
             );
+
             char[] second = console.readPassword(
-                    "Enter the same password again: "
+                "Enter the same password again: "
             );
 
             try {
-                if (first.length < 12) {
+                if (first == null || second == null || first.length < 12) {
                     throw new IllegalArgumentException(
                         "Password must contain at least 12 characters."
                     );
@@ -58,16 +66,19 @@ public class AdminPasswordReset {
                     );
                 }
 
-                String rawPassword = new String(first);
-                admin.setPassword(passwordEncoder.encode(rawPassword));
+                admin.setPassword(
+                    passwordEncoder.encode(new String(first))
+                );
+
                 userRepository.save(admin);
 
                 console.printf(
-                    "%nAdmin password reset successfully for admin@campus.com.%n"
+                    "%nAdmin password reset successfully.%n"
                 );
+
             } finally {
-                Arrays.fill(first, '\0');
-                Arrays.fill(second, '\0');
+                if (first != null) Arrays.fill(first, '\0');
+                if (second != null) Arrays.fill(second, '\0');
             }
         };
     }
