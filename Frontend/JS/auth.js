@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080";
+const API_URL = "https://smart-campus-lost-found-api.onrender.com";
 
 async function apiCall(endpoint, data) {
     const response = await fetch(`${API_URL}${endpoint}`, {
